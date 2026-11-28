@@ -23,7 +23,9 @@ restricted perms, `*.tmpl` → templated at apply time. See
 - `.chezmoiignore` — paths excluded from apply
 - `dot_zshrc` — → `~/.zshrc`
 - `renovate.json` — Renovate config; bumps pinned versions/checksums
-  in `.chezmoiexternal.toml.tmpl`
+  in `.chezmoiexternal.toml.tmpl` and the CI image digest
+- `.forgejo/` — CI and the export to `main` (see Branches); never
+  published, and chezmoi ignores it like every other dot directory
 
 ## Workflow
 
@@ -32,6 +34,28 @@ restricted perms, `*.tmpl` → templated at apply time. See
 3. `chezmoi apply` — deploy.
 4. Commit with conventional commits (`feat:`, `fix:`, `chore:`, `refactor:`,
    optional scope).
+
+## Branches
+
+- `dev` is the default branch: branch from it and open pull requests into
+  it. Never push to `main` or open pull requests into it, except an export.
+- `main` holds only the export of `dev`, and is pushed unchanged to the
+  public GitHub mirror. `.forgejo/export/export.sh` builds the export with
+  git-filter-repo: it leaves out `.forgejo/`, publishes the agents' and
+  Renovate's commits under Marco's GitHub noreply address (`mailmap`),
+  removes the merge trailers and the ` (#N)` that Forgejo adds to squash
+  merges, and shortens internal host names in messages to their first label
+  (`messages`). It blocks when an internal host name or an agent identity
+  is left.
+- No internal host name in a file name, file or symlink target outside
+  `.forgejo/`: the export publishes files unchanged, so CI
+  (`export.sh check`) fails on one.
+- To export: from an up-to-date checkout of `dev` (`git switch dev && git pull
+  --ff-only`), run `.forgejo/export/export.sh`, push the branch it prints
+  (`export/<sha>`), and open a pull request from it into `main` that lists
+  its commits. Marco merges it fast-forward only, so `main` gets exactly
+  those commits. If a file already on `dev` blocks it, stop and ask Marco:
+  only rewriting `dev` removes it.
 
 ## Gotchas
 
