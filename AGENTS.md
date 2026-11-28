@@ -54,9 +54,14 @@ restricted perms, `*.tmpl` → templated at apply time. See
 - To export: from an up-to-date checkout of `dev` (`git switch dev && git pull
   --ff-only`), run `.forgejo/export/export.sh`, push the branch it prints
   (`export/<sha>`), and open a pull request from it into `main` that lists
-  its commits. Marco merges it fast-forward only, so `main` gets exactly
-  those commits. If a file already on `dev` blocks it, stop and ask Marco:
-  only rewriting `dev` removes it.
+  its commits and the full SHA of its tip. The pull request is for review
+  only: squash is the only merge style, and a squash merge would publish a
+  new commit with the agent's identity and Forgejo's trailers. Marco pushes
+  the reviewed commit to `main` instead, by its full SHA, so that a later
+  push to the branch can't slip in (`git fetch origin export/<sha>`, then
+  `git push origin <full sha>:refs/heads/main`); without `--force`, git
+  accepts that only as a fast-forward. If a file already on `dev` blocks the export, stop and ask
+  Marco: only rewriting `dev` removes it.
 
 ## Gotchas
 
