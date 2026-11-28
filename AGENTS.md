@@ -42,11 +42,12 @@ restricted perms, `*.tmpl` → templated at apply time. See
 - `main` holds only the export of `dev`, and is pushed unchanged to the
   public GitHub mirror. `.forgejo/export/export.sh` builds the export with
   git-filter-repo: it leaves out `.forgejo/`, publishes the agents' and
-  Renovate's commits under Marco's GitHub noreply address (`mailmap`),
-  removes the merge trailers and the ` (#N)` that Forgejo adds to squash
-  merges, and shortens internal host names in messages to their first label
-  (`messages`). It blocks when an internal host name or an agent identity
-  is left.
+  Renovate's commits under Marco's GitHub noreply address (`mailmap`), and
+  publishes only each message's subject line (`messages`), without the
+  ` (#N)` that Forgejo adds to squash merges and with internal host names
+  shortened to their first label. The full pull request description stays
+  on `dev`. It blocks when an internal host name or an agent identity is
+  left.
 - No internal host name in a file name, file or symlink target outside
   `.forgejo/`: the export publishes files unchanged, so CI
   (`export.sh check`) fails on one.
