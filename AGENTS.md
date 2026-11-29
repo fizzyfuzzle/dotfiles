@@ -38,7 +38,8 @@ restricted perms, `*.tmpl` → templated at apply time. See
 ## Branches
 
 - `dev` is the default branch: branch from it and open pull requests into
-  it. Never push to `main` or open pull requests into it, except an export.
+  it. Never push to `main`, push `export/*` branches or open pull requests
+  into `main`: only Marco publishes the export.
 - `main` holds only the export of `dev`, and is pushed unchanged to the
   public GitHub mirror. `.forgejo/export/export.sh` builds the export with
   git-filter-repo: it leaves out `.forgejo/`, publishes the commits of the
@@ -53,17 +54,20 @@ restricted perms, `*.tmpl` → templated at apply time. See
 - No internal host name in a file name, file or symlink target outside
   `.forgejo/`: the export publishes files unchanged, so CI
   (`export.sh check`) fails on one.
-- To export: from an up-to-date checkout of `dev` (`git switch dev && git pull
-  --ff-only`), run `.forgejo/export/export.sh`, push the branch it prints
-  (`export/<sha>`), and open a pull request from it into `main` that lists
-  its commits and the full SHA of its tip. The pull request is for review
-  only: squash is the only merge style, and a squash merge would publish a
-  new commit with the agent's identity and Forgejo's trailers. Marco pushes
-  the reviewed commit to `main` instead, by its full SHA, so that a later
-  push to the branch can't slip in (`git fetch origin export/<sha>`, then
-  `git push origin <full sha>:refs/heads/main`); without `--force`, git
-  accepts that only as a fast-forward. If a file already on `dev` blocks the export, stop and ask
+- To export (Marco): from an up-to-date checkout of `dev` (`git switch dev
+  && git pull --ff-only`), run `.forgejo/export/export.sh`. The script runs
+  from the working tree, so a stale checkout runs a stale script; it fetches
+  `origin` itself and exports `origin/dev` into the local branch
+  `export/<sha>`. It prints the commits to publish and one command that
+  pushes the export's full SHA to `main` and then deletes that branch;
+  without `--force`, git accepts the push only as a fast-forward, and a
+  rejected push keeps the branch. If a file already on `dev` blocks the export, stop and ask
   Marco: only rewriting `dev` removes it.
+- The export is deterministic, so commits already on `main` come out
+  identical. A change to `mailmap` or `messages` that changes how a commit
+  already on `main` is rewritten makes the export stop (`main has commits
+  that dev lacks`) until Marco rewrites `main` once; a pull request with
+  such a change says so.
 
 ## Gotchas
 
