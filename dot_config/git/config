@@ -64,6 +64,4 @@
     followTags = true
 [user]
     name = "Marco"
-    email = "nobody@home.now"
-[url "git@github.com:fizzyfuzzle/"]
-    pushInsteadOf = https://github.com/fizzyfuzzle/
+    email = "marco@localhost"
