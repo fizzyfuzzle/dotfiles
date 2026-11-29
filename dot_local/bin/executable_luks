@@ -1,27 +1,29 @@
 #!/usr/bin/env zsh
 #
-# File-backed LUKS2 containers unlocked by age-encrypted key files, after tomb.
+# LUKS2 containers and removable media unlocked by age-encrypted key files,
+# after tomb. Unlocking, formatting the filesystem and mounting go through
+# udisks, so only luksFormat and header backups need sudo.
 #
 emulate -R zsh
 setopt pipe_fail
 umask 077
 
-TARGETMOUNT=${LUKS_TARGETMOUNT:-$HOME/luks}
 STEGHIDE=(toolbox run steghide)
 
-MAPPER= SECRET= MADE_DIR= CLEANUP=0
+SECRET= PASS= BLOCK= CLEAR= CLEANUP=0 CLEANUP_BLOCK= CLEANUP_LOOP= CLEANUP_DIR=
 
 _info()    { print -r -- $'\e[0;32m'"$1"$'\e[0m' }
 _warning() { print -ru2 -- $'\e[0;33m'"$1"$'\e[0m' }
 _die()     { print -ru2 -- $'\e[0;31m'"$1"$'\e[0m'; exit 1 }
 
-# Undoes a lock or open that failed halfway, so the mapper is not left open.
+# Undoes a lock or open that failed halfway, so nothing is left unlocked.
 # Traps live at top level: in zsh an EXIT trap set inside a function fires when
 # that function returns, and INT/TERM/HUP must exit or zsh resumes the script.
 _cleanup() {
+    [[ -n $CLEANUP_DIR ]] && rm -rf -- $CLEANUP_DIR
     (( CLEANUP )) || return 0
-    [[ -n $MADE_DIR ]] && rmdir -- $MADE_DIR 2>/dev/null
-    [[ -e /dev/mapper/$MAPPER ]] && sudo cryptsetup luksClose $MAPPER
+    [[ -n $CLEANUP_BLOCK && -n $(_cleartext $CLEANUP_BLOCK) ]] && udisksctl lock -b $CLEANUP_BLOCK >/dev/null
+    [[ -n $CLEANUP_LOOP ]] && udisksctl loop-delete -b $CLEANUP_LOOP >/dev/null
     return 0
 }
 trap _cleanup EXIT
@@ -31,23 +33,12 @@ trap 'exit 143' TERM
 
 _need() { [[ -n $2 ]] || _die "NO $1 SPECIFIED" }
 
-# Sets MAPPER from the container's resolved path, so open and close agree on it.
-_mapper() {
-    [[ -e $1 ]] || _die "'$1' NOT FOUND"
-    MAPPER=luks.${"$(realpath -- $1 | sha256sum)"%% *}
-}
-
-# Sets SECRET, so lock decrypts the key file only once. Command substitution
-# drops trailing newlines from the binary key; existing containers were
-# formatted with the key stripped that way, so it must stay. Opening one by hand
-# needs the same stripping.
+# Sets SECRET. Command substitution drops trailing newlines from the binary key;
+# existing containers were formatted with the key stripped that way, so every
+# command must be fed SECRET, never the raw output of age.
 _secret() {
     [[ -r $1 ]] || _die "KEY FILE NOT FOUND"
     SECRET=$(age -d -- $1) && [[ -n $SECRET ]] || _die "DECRYPTING KEY FILE FAILED"
-}
-
-_luks_open() {
-    print -rn -- $SECRET | sudo cryptsetup --key-file - luksOpen $1 $MAPPER || _die "LUKS OPEN FAILED"
 }
 
 _read_pass() {
@@ -60,6 +51,66 @@ _read_pass() {
 }
 
 _is_jpeg() { [[ $(file -b --mime-type -- $1) == image/jpeg ]] }
+
+# The device names are looked up from the kernel (lsblk, losetup)
+# rather than parsed from udisksctl's messages, which may be translated.
+_loop_of()    { losetup -nO NAME -j $1 | head -n 1 }
+_cleartext()  { lsblk -nrpo KNAME,TYPE -- $1 | awk '$2 == "crypt" { print $1; exit }' }
+_mounted_at() { lsblk -dno MOUNTPOINT -- $1 }
+
+# Sets BLOCK to TARGET's block device: the device itself, or the loop device of
+# a container file. With "attach", a file without one is attached first, and
+# detached again if the command fails.
+_block() {
+    [[ -f $1 || -b $1 ]] || _die "'$1' IS NOT A FILE OR BLOCK DEVICE"
+    if [[ -b $1 ]]; then BLOCK=$1; return 0; fi
+    BLOCK=$(_loop_of $1)
+    [[ -n $BLOCK || ${2-} != attach ]] && return 0
+    udisksctl loop-setup -f $1 >/dev/null || _die "LOOP SETUP FAILED"
+    BLOCK=$(_loop_of $1)
+    [[ -n $BLOCK ]] || _die "LOOP DEVICE NOT FOUND"
+    CLEANUP_LOOP=$BLOCK
+}
+
+# Unlocks BLOCK with SECRET and sets CLEAR to the unlocked device.
+_unlock() {
+    print -rn -- $SECRET | udisksctl unlock -b $1 --key-file /dev/stdin >/dev/null || _die "UNLOCK FAILED"
+    CLEANUP_BLOCK=$1
+    CLEAR=$(_cleartext $1)
+    [[ -n $CLEAR ]] || _die "UNLOCKED DEVICE NOT FOUND"
+}
+
+# Unmounts and locks BLOCK, and with "loop" also detaches it.
+_release() {
+    local clear=$(_cleartext $1)
+    if [[ -n $clear ]]; then
+        [[ -z $(_mounted_at $clear) ]] || udisksctl unmount -b $clear >/dev/null \
+            || _die "UMOUNT OF $clear FAILED. IS A FILE OR SHELL STILL USING IT?"
+        udisksctl lock -b $1 >/dev/null || _die "LOCK FAILED"
+    fi
+    [[ ${2-} != loop ]] || udisksctl loop-delete -b $1 >/dev/null || _die "LOOP DELETE FAILED"
+}
+
+# Usage: _udisks_call DEVICE INTERFACE METHOD SIGNATURE [ARG...]
+# Calls a udisks method that udisksctl does not offer. The object path is the
+# first line of `udisksctl info`, without its trailing colon.
+_udisks_call() {
+    local line
+    line=$(udisksctl info -b $1 | head -n 1) && [[ $line == /org/freedesktop/UDisks2/* ]] \
+        || _die "NO UDISKS OBJECT FOR $1"
+    busctl call --system --timeout=600 org.freedesktop.UDisks2 ${line%:} org.freedesktop.UDisks2.$2 ${@:3}
+}
+
+# Runs Filesystem.Check (e2fsck -f -n, read-only). Damage is not repaired here:
+# udisks' Repair runs e2fsck -f -y, which answers yes to every fix, so the device
+# is left unlocked and unmounted for a repair by hand.
+_check() {
+    local out
+    out=$(_udisks_call $1 Filesystem Check 'a{sv}' 0) || _die "FILESYSTEM CHECK FAILED"
+    [[ $out == "b true" ]] && return 0
+    CLEANUP=0
+    _die "FILESYSTEM ON $1 IS DAMAGED. REPAIR IT WITH: sudo e2fsck -f -p $1"
+}
 
 # DIG TARGET: a file of random data, so used and unused space look the same.
 _dig() {
@@ -79,71 +130,91 @@ _forge() {
 
 # LOCK TARGET WITH KEY: destroys what is in TARGET, so it refuses LUKS
 # containers and asks before formatting a block device such as a microSD card.
+# The ext4 label names the mountpoint udisks picks, /run/media/$USER/LABEL.
 _lock() {
     _need TARGET ${1-}
     _need "KEY FILE" ${2-}
-    local target=${1:A}
-    [[ -f $target || -b $target ]] || _die "'$1' IS NOT A FILE OR BLOCK DEVICE"
-    sudo cryptsetup isLuks $target 2>/dev/null && _die "'$1' IS ALREADY A LUKS CONTAINER"
+    local target=${1:A} label=${3:-LUKS} i
+    [[ -n $label && $label != *[^A-Za-z0-9._-]* && $#label -le 16 ]] \
+        || _die "'$label' IS NOT A LABEL OF 1 TO 16 CHARACTERS FROM [A-Za-z0-9._-]"
+    # An existing loop device may cover only part of the file (offset or size
+    # limit), so isLuks on it can miss a LUKS header and luksFormat destroy it.
+    [[ -f $target && -n $(_loop_of $target) ]] && _die "'$1' IS ATTACHED TO A LOOP DEVICE"
+    CLEANUP=1
+    _block $target attach
+    # Read from the device, not the udev database, which may not have probed a new loop device yet.
+    sudo cryptsetup isLuks $BLOCK 2>/dev/null && _die "'$1' IS ALREADY A LUKS CONTAINER"
     if [[ -b $target ]]; then
         lsblk -o NAME,SIZE,MODEL,MOUNTPOINTS -- $target
         read -qs "?FORMAT $target? ALL DATA ON IT WILL BE LOST. [y/N] " && print || { print; exit 1 }
     fi
-    _mapper $target
-    [[ ! -e /dev/mapper/$MAPPER ]] || _die "'$1' IS ALREADY OPEN"
     _secret $2
 
     print -rn -- $SECRET | sudo cryptsetup --type luks2 --key-file - --batch-mode \
         --cipher aes-xts-plain64 --key-size 512 --hash sha512 --key-slot 0 \
-        luksFormat $target || _die "LUKS FORMAT FAILED"
-    CLEANUP=1
-    _luks_open $target
-    sudo mkfs.ext4 -q -L LUKS -E root_owner=$UID:$GID /dev/mapper/$MAPPER || _die "EXT4 FORMAT FAILED"
-    sync
-    sudo cryptsetup luksClose $MAPPER || _die "LUKS CLOSE FAILED"
+        luksFormat $BLOCK || _die "LUKS FORMAT FAILED"
+    # udisks sees the new LUKS header only after udev has probed the device again.
+    for i in {1..40}; do
+        udisksctl info -b $BLOCK | grep -q 'IdType: *crypto_LUKS' && break
+        sleep 0.25
+    done
+    _unlock $BLOCK
+    _udisks_call $CLEAR Block Format 'sa{sv}' ext4 2 label s $label take-ownership b true >/dev/null \
+        || _die "EXT4 FORMAT FAILED"
+    _release $BLOCK ${CLEANUP_LOOP:+loop}
     CLEANUP=0
 }
 
-# OPEN CONTAINER
+# OPEN TARGET WITH KEY: udisks mounts it at /run/media/$USER/<filesystem label>.
 _open() {
     _need TARGET ${1-}
     _need "KEY FILE" ${2-}
-    local target=${1:A} usage
-    _mapper $target
-    [[ ! -e /dev/mapper/$MAPPER ]] || _die "'$1' IS ALREADY OPEN"
-    [[ ! -e $TARGETMOUNT ]] || _die "MOUNTPOINT ALREADY EXISTS"
-    sudo cryptsetup isLuks $target 2>/dev/null || _die "'$1' IS NO VALID LUKS CONTAINER"
-    _secret $2
+    local target=${1:A} mountpoint
+    local -a usage
 
     CLEANUP=1
-    _luks_open $target
-    # fsck exit status 1 means that errors were found and corrected.
-    sudo fsck -p -C0 /dev/mapper/$MAPPER > /dev/null
-    (( $? <= 1 )) || _die "FSCK FAILED"
-    mkdir -p -- $TARGETMOUNT && MADE_DIR=$TARGETMOUNT || _die "CREATE MOUNTPOINT FAILED"
-    sudo mount -o rw,noatime,nodev,nosuid /dev/mapper/$MAPPER $TARGETMOUNT || _die "MOUNT FAILED"
+    _block $target attach
+    [[ $(lsblk -dno FSTYPE -- $BLOCK) == crypto_LUKS ]] || _die "'$1' IS NO VALID LUKS CONTAINER"
+    [[ -z $(_cleartext $BLOCK) ]] || _die "'$1' IS ALREADY OPEN"
+    _secret $2
+    _unlock $BLOCK
+    _check $CLEAR
+    udisksctl mount -b $CLEAR >/dev/null || _die "MOUNT FAILED"
     CLEANUP=0
 
-    usage=$(df -hP $TARGETMOUNT | awk 'NR>1{print "FREE: " $4 " | USAGE: " $5}')
-    _info "[$TARGETMOUNT] $usage"
+    mountpoint=$(_mounted_at $CLEAR)
+    usage=(${=$(df -h --output=avail,pcent -- $mountpoint | tail -n 1)})
+    _info "[$mountpoint] FREE: $usage[1] | USAGE: $usage[2]"
 }
 
-# CLOSE CONTAINER: unmounts TARGETMOUNT only if this container is mounted there.
+# CLOSE TARGET: unmounts, locks, and detaches the loop device of a container file.
 _close() {
     _need TARGET ${1-}
-    _mapper ${1:A}
-    local source
-    if [[ -d $TARGETMOUNT ]]; then
-        source=$(findmnt -n -o SOURCE --mountpoint $TARGETMOUNT)
-        if [[ -n $source ]]; then
-            [[ ${source:A} == ${${:-/dev/mapper/$MAPPER}:A} ]] || _die "$TARGETMOUNT IS NOT MOUNTED FROM '$1'"
-            sudo umount $TARGETMOUNT || _die "UMOUNT FAILED"
-        fi
-        rmdir -- $TARGETMOUNT || _warning "REMOVE MOUNTPOINT FAILED"
-    fi
-    if [[ -e /dev/mapper/$MAPPER ]]; then
-        sudo cryptsetup luksClose $MAPPER || _die "LUKS CLOSE FAILED"
-    fi
+    local target=${1:A} loop=
+    [[ -e $target ]] || _die "'$1' NOT FOUND"
+    _block $target
+    [[ -n $BLOCK && ( -f $target || -n $(_cleartext $BLOCK) ) ]] || _die "'$1' IS NOT OPEN"
+    [[ -f $target ]] && loop=loop
+    _release $BLOCK $loop
+}
+
+# HEADER BACKUP: the backup plus any key valid when it was made decrypts the
+# data, even after the key is changed on TARGET, so keep it as safe as the key.
+_header_backup() {
+    _need TARGET ${1-}
+    _need "BACKUP FILE" ${2-}
+    local target=${1:A} header
+    [[ -f $target || -b $target ]] || _die "'$1' IS NOT A FILE OR BLOCK DEVICE"
+    [[ ! -e $2 ]] || _die "BACKUP FILE ALREADY EXISTS"
+    sudo cryptsetup isLuks $target 2>/dev/null || _die "'$1' IS NO VALID LUKS CONTAINER"
+    # The root-run commands only touch a private directory: in a directory that
+    # another account can write, chown could be pointed at a different file.
+    CLEANUP_DIR=$(mktemp -d) || _die "CREATING TEMPORARY DIRECTORY FAILED"
+    header=$CLEANUP_DIR/header
+    sudo cryptsetup luksHeaderBackup $target --header-backup-file $header || _die "HEADER BACKUP FAILED"
+    sudo chown -h $UID:$GID -- $header || _die "CHOWN OF BACKUP FILE FAILED"
+    (setopt no_clobber; cat -- $header > $2) || _die "WRITING BACKUP FILE FAILED"
+    _info "HEADER OF '$1' SAVED TO '$2'"
 }
 
 # EMBED KEY INTO IMAGE: the armor lines are dropped to save space, exhume adds them back.
@@ -174,15 +245,17 @@ _exhume() {
 _usage() {
     print -r -- 'usage: luks dig TARGET [SIZE_MIB]
        luks forge KEY
-       luks lock TARGET KEY
+       luks lock TARGET KEY [LABEL]
        luks open TARGET KEY
        luks close TARGET
+       luks header-backup TARGET BACKUP_FILE
        luks bury KEY IMAGE
        luks exhume IMAGE KEY'
 }
 
 case ${1-} in
     dig|forge|lock|open|close|bury|exhume) cmd=$1; shift; _$cmd "$@" ;;
+    header-backup) shift; _header_backup "$@" ;;
     ''|help|-h|--help) _usage ;;
     *) _usage >&2; exit 1 ;;
 esac

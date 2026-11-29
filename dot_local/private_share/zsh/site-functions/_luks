@@ -1,4 +1,4 @@
-#compdef luks luks2
+#compdef luks
 # vim: filetype=zsh
 
 # Completion lists files, and block devices from lsblk and losetup. It never
