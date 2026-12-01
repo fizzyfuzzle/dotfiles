@@ -19,4 +19,3 @@ Host *
     ServerAliveInterval 30
     TCPKeepAlive no
     UpdateHostKeys no
-    UserKnownHostsFile ~/.ssh/known_hosts
