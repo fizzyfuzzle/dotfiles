@@ -8,8 +8,10 @@ Host *
     ConnectTimeout 5
     ControlMaster auto
     # %C hashes local user, host, port and remote user, so connections to the
-    # same host as another user or on another port don't share a socket.
-    ControlPath ~/.ssh/cm-%C
+    # same host as another user or on another port don't share a socket. The
+    # runtime directory is private and emptied at the last logout and at
+    # reboot, so stale sockets don't pile up.
+    ControlPath ${XDG_RUNTIME_DIR}/ssh-%C
     ExitOnForwardFailure yes
     HashKnownHosts no
     PreferredAuthentications publickey,keyboard-interactive,password
