@@ -1,0 +1,20 @@
+# vim: ft=sshconfig
+Include config.d/*
+
+Host *
+    # The connection's own crypto stays at OpenSSH's defaults, which add
+    # better algorithms (post-quantum key exchange) as OpenSSH adds them.
+    Compression yes
+    ConnectTimeout 5
+    ControlMaster auto
+    # %C hashes local user, host, port and remote user, so connections to the
+    # same host as another user or on another port don't share a socket.
+    ControlPath ~/.ssh/cm-%C
+    ExitOnForwardFailure yes
+    HashKnownHosts no
+    PreferredAuthentications publickey,keyboard-interactive,password
+    ServerAliveCountMax 3
+    ServerAliveInterval 30
+    TCPKeepAlive no
+    UpdateHostKeys no
+    UserKnownHostsFile ~/.ssh/known_hosts
