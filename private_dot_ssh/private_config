@@ -2,9 +2,7 @@
 Include config.d/*
 
 Host *
-    # The connection's own crypto stays at OpenSSH's defaults, which add
-    # better algorithms (post-quantum key exchange) as OpenSSH adds them.
-    Compression yes
+    # Leave algorithm selection to the system SSH config and OpenSSH defaults.
     ConnectTimeout 5
     ControlMaster auto
     # %C hashes local user, host, port and remote user, so connections to the
@@ -14,8 +12,4 @@ Host *
     ControlPath ${XDG_RUNTIME_DIR}/ssh-%C
     ExitOnForwardFailure yes
     HashKnownHosts no
-    PreferredAuthentications publickey,keyboard-interactive,password
-    ServerAliveCountMax 3
     ServerAliveInterval 30
-    TCPKeepAlive no
-    UpdateHostKeys no
