@@ -1,0 +1,9 @@
+# HTML as text in mutt's pager (auto_view in muttrc). w3m -dump loads no
+# images; frame=0 also when ~/.w3m/config renders frames, which would fetch
+# their URLs when a message is merely opened. The numbered link list shows
+# where links go.
+text/html; w3m -dump -T text/html -I %{charset} -O utf-8 -o frame=0 -o display_link_number=1 %s; copiousoutput; nametemplate=%s.html
+
+# PDF as text, for Enter in the attachment menu (not in auto_view, so PDFs
+# don't show inline in every message). mutt quotes %s itself: no quotes here.
+application/pdf; pdftotext -layout %s -; copiousoutput

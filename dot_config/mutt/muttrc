@@ -3,26 +3,28 @@ unset help
 unset wait_key
 set sleep_time = 0
 set quit
-set delete
-unset move
+# Ask before purging: mbsync marks mail deleted on the server only as trashed
+# here, which mutt shows as deleted, so a mass deletion there shows up as an
+# unexpected "Purge N deleted messages?" instead of emptying ~/Mail
+# (marco/iac#598).
+set delete = ask-yes
 unset confirmappend
 set pipe_decode
-set thorough_search
-set include = yes
+# Explicit, not from the locale: the toolbox may lack the locale's data.
 set charset = 'utf-8'
-set fast_reply
-set smart_wrap
-set net_inc = 10
-set sort_alias = alias
-set reverse_alias
+# Flagged messages can't be deleted, not even through a deletion on the server
+# (mutt ignores the trashed flag on them).
+set flag_safe
+# Read or unread, without the separate "old" state for seen unread mail.
+unset mark_old
 
 # Mailbox
 set mbox_type = Maildir
 set spoolfile = +INBOX
-set postponed = +Drafts
-set record    = +Sent
-set mbox      = +Archive
 set trash     = +Trash
+# One cache file per folder, created on first use; the trailing slash makes it
+# a directory.
+set header_cache = "~/.cache/mutt/"
 unmailboxes   *
 mailboxes     +INBOX +Drafts +Sent +Junk +Archive +Trash
 
@@ -42,16 +44,17 @@ set status_format = "   [ Folder: %f ]   [%r%m messages%?n? (%n new)?%?d? (%d to
 
 # Index view
 set date_format = "%d-%m %H:%M"
+# Threads with the latest activity on top; within a thread, oldest first.
 set sort = 'threads'
-set sort_aux = 'reverse-last-date-received'
-set index_format = "%2C [%Z] (%-4.4c)  %D  %-25.25F  %-80.80s"
+set sort_thread_groups = 'reverse-last-date-received'
+set sort_aux = 'date'
+set index_format = "%2C [%Z] (%-4.4c)  %D  %-25.25F  %s"
 set collapse_unread
 set uncollapse_jump
 set sort_re
 set reply_regexp = "^(([Rr][Ee]?(\[[0-9]+\])?: *)?(\[[^]]+\] *)?)*"
 
 # Keybindings
-bind index ^            imap-fetch-mail
 bind index <tab>        sync-mailbox
 bind index -            collapse-thread
 bind index _            collapse-all
@@ -65,7 +68,8 @@ bind pager <up>         previous-line
 bind pager <down>       next-line
 bind pager g            top
 bind pager G            bottom
-macro index A           "<save-message>=INBOX.Archive\n<sync-mailbox>\n" "Archive message"
+# s then Enter archives; another folder can still be typed at the prompt.
+save-hook . +Archive
 
 # View attachments properly.
 bind attach <return> view-mailcap
@@ -73,7 +77,7 @@ bind attach <return> view-mailcap
 # Header
 ignore *
 unignore From To Reply-To Cc Bcc Subject Date Organization X-Label X-Mailer User-Agent
-unhdr_order * 
+unhdr_order *
 
 # Pager
 set pager_index_lines = 10 # number of index lines to show
@@ -84,14 +88,11 @@ set tilde                  # show tildes like in vim
 unset markers              # no ugly plus signs
 set quote_regexp = "^( {0,4}[>|:#%]| {0,4}[a-z0-9]+[>|]+)+"
 
-# Show HTML message
-alternative_order text/plain text/enriched text/html
+# Show HTML message, as text (mailcap: w3m, without loading remote content)
+# Prepended, so the default mailcaps still handle other attachment types.
+set mailcap_path = "~/.config/mutt/mailcap:$mailcap_path"
+alternative_order text/plain text/html
 auto_view text/html
-
-# Abook
-set query_command= "abook --mutt-query '%s'"
-macro index,pager  a "<pipe-message>abook --add-email-quiet<return>" "Add this sender to Abook"
-bind editor        <Tab> complete-query
 
 # Theme
 #

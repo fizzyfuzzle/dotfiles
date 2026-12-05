@@ -14,4 +14,4 @@ fi
 
 toolbox create --assumeyes
 toolbox run sudo dnf install --setopt install_weak_deps=false --refresh --assumeyes --quiet \
-    ansible offlineimap opentofu pcsc-lite-libs python3-dateutil python3-requests qrencode steghide zsh
+    ansible mutt opentofu pcsc-lite-libs poppler-utils python3-dateutil python3-requests qrencode steghide w3m zsh
