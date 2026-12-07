@@ -63,9 +63,9 @@ alias ls='ls --color=auto'
 (( $+commands[shred] )) && alias sd='shred -u'
 (( $+commands[tmux] )) && alias t='tmux attach \; choose-tree -Zs'
 (( $+commands[toolbox] )) && alias tbe="toolbox enter" && alias tbr="toolbox run"
-# mutt is installed in the toolbox (toolbox-refresh), not on the host; inside
-# the toolbox (/run/.containerenv) it runs directly.
-(( $+commands[toolbox] )) && [[ ! -e /run/.containerenv ]] && alias mutt='toolbox run mutt'
+# Mutt and Tig are installed in the toolbox (toolbox-refresh); inside
+# the toolbox (/run/.containerenv) they run directly.
+(( $+commands[toolbox] )) && [[ ! -e /run/.containerenv ]] && alias mutt='toolbox run mutt' tig='toolbox run tig'
 
 # Manage service accounts
 svc() {
