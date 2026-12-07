@@ -10,8 +10,6 @@ set nocompatible
 set encoding=utf-8
 " Info file
 set viminfofile=$XDG_CONFIG_HOME/vim/viminfo
-" Colors
-set notermguicolors
 " No backup or swap, autoread file when external edited
 set nobackup nowritebackup noswapfile autoread
 autocmd BufNewFile,BufReadPre /dev/shm/pass.* setlocal noundofile | set viminfo=
@@ -73,38 +71,10 @@ noremap <C-w>- :split<CR>
 noremap <C-w>\ :vsplit<CR>
 
 " Use Vim's built-in defaults and the terminal's ANSI palette.
-colorscheme default
-set background=dark
-
-" Keep foot's default foreground.
-highlight Normal       cterm=NONE   ctermfg=NONE ctermbg=0
-highlight Comment      cterm=italic ctermfg=245  ctermbg=NONE gui=italic
-
-" Muted syntax accents from the extended terminal palette.
-highlight Constant     cterm=NONE   ctermfg=176  ctermbg=NONE
-highlight String       cterm=NONE   ctermfg=108  ctermbg=NONE
-highlight Identifier   cterm=NONE   ctermfg=109  ctermbg=NONE
-highlight Statement    cterm=NONE   ctermfg=180  ctermbg=NONE
-highlight PreProc      cterm=NONE   ctermfg=110  ctermbg=NONE
-highlight Type         cterm=NONE   ctermfg=151  ctermbg=NONE
-highlight Special      cterm=NONE   ctermfg=139  ctermbg=NONE
-
-" Unobtrusive whitespace markers, line numbers and separators.
-highlight NonText      cterm=NONE   ctermfg=239  ctermbg=0
-highlight SpecialKey   cterm=NONE   ctermfg=239  ctermbg=0
-highlight LineNr       cterm=NONE   ctermfg=242  ctermbg=0
-highlight CursorLineNr cterm=bold   ctermfg=180  ctermbg=0
-highlight VertSplit    cterm=NONE   ctermfg=238  ctermbg=0
-highlight SignColumn   cterm=NONE   ctermfg=245  ctermbg=0
-
-" Distinct selection, search and completion highlighting.
-highlight Visual       cterm=NONE   ctermfg=NONE ctermbg=237
-highlight Search       cterm=NONE   ctermfg=0    ctermbg=180
-highlight IncSearch    cterm=NONE   ctermfg=0    ctermbg=173
-highlight Pmenu        cterm=NONE   ctermfg=252  ctermbg=235
-highlight PmenuSel     cterm=NONE   ctermfg=0    ctermbg=109
-highlight PmenuSbar    cterm=NONE   ctermfg=NONE ctermbg=237
-highlight PmenuThumb   cterm=NONE   ctermfg=NONE ctermbg=245
+set notermguicolors
+colorscheme habamax
+highlight Normal ctermbg=NONE
+highlight Comment cterm=italic
 
 " Lightline
 let g:lightline = {
