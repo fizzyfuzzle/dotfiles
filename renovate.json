@@ -26,12 +26,5 @@
       ],
       "datasourceTemplate": "github-release-attachments"
     }
-  ],
-  "packageRules": [
-    {
-      "description": "age-plugin-yubikey v0.5.1 has no x86_64-linux asset: its release job for the Linux targets never finished (str4d/age-plugin-yubikey#225, #234), so Renovate can't compute the checksum. Skip that version only; a later release with the asset is proposed as usual",
-      "matchDepNames": ["str4d/age-plugin-yubikey"],
-      "allowedVersions": "!/^v0\\.5\\.1$/"
-    }
   ]
 }
