@@ -10,14 +10,12 @@
     cs = clone --depth 1
     d = diff
     ib = init --bare
-    l = log -10
-    lines = "!git ls-files | xargs wc -l"
+    l = "log -10 --format='%h - %cd: %s'"
+    lines = "!git ls-files -z --format='./%(path)' | xargs -0 -r wc -l --"
     p = push
-    pf = push --force
     st = status
     r = reflog
     rc = reset --soft HEAD~1
-    rmr = "!git checkout main && git branch --merged main | grep -vE '^\\*?[[:space:]]*(main|master)$' | xargs -r git branch -d"
     rp = remote prune origin
 [color]
     ui = auto
@@ -36,16 +34,14 @@
     changed = yellow bold
     untracked = red bold
 [core]
-    whitespace = fix,-indent-with-non-tab,trailing-space,cr-at-eol
+    whitespace = cr-at-eol
     autocrlf = input
 [diff]
-    tool = meld
+    context = 5
 [difftool]
     prompt = false
 [fetch]
     prune = true
-[format]
-    pretty = %h - %cd: %s
 [init]
     defaultBranch = main
 [log]
@@ -56,12 +52,15 @@
 [mergetool]
     prompt = false
     keepBackup = false
-    cmd = meld "$LOCAL" "$MERGED" "$REMOTE" --output "$MERGED"
 [pull]
     ff = only
 [push]
     default = simple
-    followTags = true
+[tig "color"]
+    title-focus = default default bold
+    title-blur = default default dim
+    cursor = default default reverse
+    cursor-blur = default default underline
 [user]
     name = "Marco"
     email = "marco@localhost"
