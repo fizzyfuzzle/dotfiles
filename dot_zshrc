@@ -50,8 +50,6 @@ setopt hist_ignore_space
 export VISUAL="${EDITOR}"
 
 # Aliases
-(( $+commands[agent-sandbox] )) && alias claude='agent-sandbox claude'
-(( $+commands[agent-sandbox] )) && alias opencode='agent-sandbox opencode'
 alias e="${EDITOR}"
 (( $+commands[git] )) && alias g='git'
 alias ls='ls --color=auto'
