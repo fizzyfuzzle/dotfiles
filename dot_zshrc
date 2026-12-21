@@ -72,7 +72,7 @@ svc() {
 }
 svc-shell() {
   local account="svc-$1"
-  ( cd / && sudo -u "$account" /bin/bash -c 'cd && exec bash' )
+  ( cd / && sudo -u "$account" XDG_RUNTIME_DIR="/run/user/$(id -u "$account")" /bin/bash -c 'cd && exec bash' )
 }
 
 # ZSH-syntax-highlighting
