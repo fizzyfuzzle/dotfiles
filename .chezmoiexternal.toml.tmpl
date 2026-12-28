@@ -10,7 +10,7 @@
 [".local/share/zsh/plugins/zsh-syntax-highlighting"]
     type = "git-repo"
     url = "https://github.com/zsh-users/zsh-syntax-highlighting.git"
-    revision = "0c549153c86faeac6078497c9c34a4abb11da001" # renovate: branch=master
+    revision = "018091c7374aaa1ff5dd352e9c180fbe3dcdab28" # renovate: branch=master
 
 # VIM Plugins
 [".config/vim/pack/vendor/start/ctrlp.vim"]
@@ -54,7 +54,7 @@
     checksum.sha256 = "5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9"
 [".local/share/opentofu"]
     type = "archive"
-    url = {{ gitHubReleaseAssetURL "opentofu/opentofu" "v1.13.12" "tofu_*_linux_amd64.tar.gz" | quote }}
+    url = {{ gitHubReleaseAssetURL "opentofu/opentofu" "v1.13.13" "tofu_*_linux_amd64.tar.gz" | quote }}
     exact = true
-    checksum.sha256 = "febcebe26ebe2929634b30af516666aa37ca41a96d327c05282180e3f135eaa7"
+    checksum.sha256 = "a3abfbe70027d0fe860b3c47d8fb4cdc7c306a74cc7ffaf1761cd7a99234088f"
 {{- end }}
