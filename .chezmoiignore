@@ -5,6 +5,7 @@ renovate.json
 {{- if .server }}
 .config/*
 !.config/git
+!.config/tmux
 !.config/vim
 .local
 .ssh
