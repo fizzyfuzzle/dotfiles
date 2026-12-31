@@ -68,8 +68,6 @@
         "https://docs.renovatebot.com": true,
         "https://json-schema.org/": true,
         "https://json.schemastore.org/": true,
-        "https://models.dev": true,
-        "https://opencode.ai": true,
         "https://raw.githubusercontent.com/devcontainers/spec/": true,
         "https://raw.githubusercontent.com/microsoft/vscode/": true,
         "https://schemastore.azurewebsites.net/": true,
